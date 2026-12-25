@@ -34,7 +34,7 @@
 
   <properties>
     <java.version>25</java.version>
-    <spring-cloud.version>2026.0.0</spring-cloud.version>
+    <spring-cloud.version>2026.0.1</spring-cloud.version>
     <springdoc.version>3.3.1</springdoc.version>
     <resilience4j.version>2.4.0</resilience4j.version>
     <uuid-creator.version>6.1.1</uuid-creator.version>
@@ -43,7 +43,7 @@
     <google-auth.version>1.61.0</google-auth.version>
     <metadata-extractor.version>2.22.0</metadata-extractor.version>
     <!-- Kafka's client brings older versions of these two, with known security holes. Remove once it has caught up -->
-    <lz4.version>1.11.4</lz4.version>
+    <lz4.version>1.16.0</lz4.version>
     <snappy.version>1.1.10.13</snappy.version>
   </properties>
 
