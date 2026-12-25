@@ -17,7 +17,7 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
   kafka:
-    image: apache/kafka:4.3.2
+    image: apache/kafka:4.4.0
     ports: ["127.0.0.1:9092:9092"]
     environment:
       KAFKA_NODE_ID: 1
