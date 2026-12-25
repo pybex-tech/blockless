@@ -91,6 +91,7 @@ class LocationServiceTest {
                         Thread.sleep(10_000);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                        return Optional.empty(); // cancelled, and Google's client finds nothing then either
                     }
                 }
                 return lat == NAMELESS ? Optional.empty() : Optional.of(new AreaNames.Area("Area " + lat, "Pune"));

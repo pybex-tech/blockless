@@ -1,6 +1,7 @@
 environment = "staging"
-api_host    = "api-staging.example.com" # yours
-alert_email = "alerts@example.com"      # yours
+api_host    = "api-staging.example.com"           # yours
+alert_email = "alerts@example.com"                # yours
+web_origins = ["https://app-staging.example.com"] # yours
 
 admin_ip_ranges       = ["203.0.113.7/32"] # yours
 atlas_organisation_id = ""                 # yours

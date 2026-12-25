@@ -125,7 +125,7 @@ Never use the `local` profile outside your own machine, because its keys are pub
 | `CLAMAV_HOST`, `CLAMAV_PORT` | media | The port is 3310 if not set |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | calendar | Leave empty to run without Microsoft 365. See [Connect Microsoft 365](#connect-microsoft-365) |
 | `MICROSOFT_REDIRECT_URI` | calendar | `https://<your API>/v1/integrations/microsoft/callback`. The Helm chart sets it |
-| `MICROSOFT_RETURN_TO` | calendar | The link that opens the app again. `dailyupdates://microsoft` if not set |
+| `MICROSOFT_RETURN_TO` | calendar | Where admins land after signing in to Microsoft. For the web app: `https://<web app>/organisation/microsoft-365/return`. `dailyupdates://microsoft`, the phone app, if not set |
 | `MICROSOFT_TENANT` | calendar | Your tenant ID, if the app registration is for one company only. Leave out otherwise |
 | `MICROSOFT_TEAMS_APP_ID` | calendar | Leave empty to turn off alerts in Teams |
 
@@ -138,6 +138,7 @@ Never use the `local` profile outside your own machine, because its keys are pub
 Also:
 
 - Keep the S3 bucket private, and add a lifecycle rule that expires everything under `uploads/` after one day.
+- Allow `PUT` requests with a `content-type` header from the web app's address in the bucket's CORS settings. Browsers send files straight to storage.
 - Give each service's MongoDB user the `readWrite` and `dbAdmin` roles on its own database. It sets up its own collections when it starts.
 - Set ClamAV's `StreamMaxLength` to at least 10 MB, the largest file people can upload.
 - Keep `/actuator` and ports 8081 to 8089 off the public internet.

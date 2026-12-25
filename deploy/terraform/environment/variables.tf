@@ -11,6 +11,16 @@ variable "api_host" {
   description = "The address the app calls, for example api.example.com"
 }
 
+variable "web_origins" {
+  type        = list(string)
+  description = "Where the web app runs, for example [\"https://app.example.com\"]. Browsers on these pages may send files to storage"
+  default     = []
+  validation {
+    condition     = alltrue([for origin in var.web_origins : can(regex("^https://[a-z0-9.-]+$", origin))])
+    error_message = "Write each one as https:// and the host, without a slash at the end."
+  }
+}
+
 variable "alert_email" {
   type        = string
   description = "Who gets the alerts. AWS sends this address a link to confirm"

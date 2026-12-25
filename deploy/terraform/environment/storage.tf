@@ -31,6 +31,18 @@ resource "aws_s3_bucket_lifecycle_configuration" "files" {
   }
 }
 
+# The web app sends files from the browser straight to storage. The phone app doesn't need this
+resource "aws_s3_bucket_cors_configuration" "files" {
+  count  = length(var.web_origins) > 0 ? 1 : 0
+  bucket = aws_s3_bucket.files.id
+  cors_rule {
+    allowed_origins = var.web_origins
+    allowed_methods = ["PUT"]
+    allowed_headers = ["content-type"]
+    max_age_seconds = 3600
+  }
+}
+
 resource "aws_s3_bucket_policy" "files" {
   bucket     = aws_s3_bucket.files.id
   depends_on = [aws_s3_bucket_public_access_block.files]
