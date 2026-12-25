@@ -1,0 +1,325 @@
+openapi: 3.1.0
+info:
+  title: calendar-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/holidays/{date}:
+    put:
+      tags:
+      - holiday
+      operationId: set
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetHoliday"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Holiday"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - holiday
+      operationId: remove
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/integrations/microsoft:
+    get:
+      tags:
+      - microsoft
+      operationId: status
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Status"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - microsoft
+      operationId: start
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Started"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - microsoft
+      operationId: disconnect
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/integrations/microsoft/finish:
+    post:
+      tags:
+      - microsoft
+      operationId: finish
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Finish"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Status"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/integrations/microsoft/callback:
+    get:
+      tags:
+      - microsoft
+      operationId: comeBack
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tenant
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "302":
+          description: "On to Microsoft's sign-in page, or back to the app"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /v1/holidays:
+    get:
+      tags:
+      - holiday
+      operationId: list
+      parameters:
+      - name: year
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/HolidayPage"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    SetHoliday:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - name
+    Holiday:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        name:
+          type: string
+    Started:
+      type: object
+      properties:
+        signInUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+    Finish:
+      type: object
+      properties:
+        state:
+          type: string
+          maxLength: 200
+          minLength: 0
+        code:
+          type: string
+          maxLength: 10000
+          minLength: 0
+      required:
+      - code
+      - state
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Status:
+      type: object
+      properties:
+        available:
+          type: boolean
+        connected:
+          type: boolean
+        connectedBy:
+          $ref: "#/components/schemas/Named"
+        connectedAt:
+          type: string
+          format: date-time
+        lastSyncAt:
+          type: string
+          format: date-time
+        problem:
+          type: string
+          enum:
+          - ACCESS_REMOVED
+          - NOT_ALLOWED
+          - NOT_ANSWERING
+        outlook:
+          type: string
+          enum:
+          - WORKING
+          - NOT_ALLOWED
+          - NOT_USED
+        shifts:
+          type: string
+          enum:
+          - WORKING
+          - NOT_ALLOWED
+          - NOT_USED
+        peopleFound:
+          type: integer
+          format: int32
+        peopleNotFound:
+          type: array
+          items:
+            $ref: "#/components/schemas/Named"
+        peopleWithoutWorkEmail:
+          type: integer
+          format: int32
+        teamsAlerts:
+          type: boolean
+    HolidayPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Holiday"
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

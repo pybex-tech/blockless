@@ -1,0 +1,143 @@
+spring:
+  application.name: api-gateway
+  data.redis:
+    host: ${REDIS_HOST}
+    port: ${REDIS_PORT:6379}
+    timeout: 500ms
+  cloud.gateway.server.webflux:
+    httpclient:
+      connect-timeout: 1000
+      response-timeout: 10s
+    default-filters:
+      # Never trust identity headers from outside
+      - RemoveRequestHeader=X-Person-Id
+      - RemoveRequestHeader=X-Organisation-Id
+      - RemoveRequestHeader=X-Role
+    routes:
+      # Signing in is limited per IP address, everything else per person
+      - id: sign-in
+        uri: ${IDENTITY_URL}
+        predicates:
+          - Path=/v1/auth/otp,/v1/auth/token,/v1/auth/refresh
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@byIpAddress}"
+              throwOnLimit: true
+              redis-rate-limiter.replenishRate: ${app.limits.sign-in-per-second}
+              redis-rate-limiter.burstCapacity: ${app.limits.sign-in-burst}
+      - id: identity
+        uri: ${IDENTITY_URL}
+        predicates:
+          - Path=/v1/auth/**
+        filters:
+          - name: RequestRateLimiter
+            args: &perPerson
+              key-resolver: "#{@byPerson}"
+              throwOnLimit: true
+              redis-rate-limiter.replenishRate: ${app.limits.person-per-second}
+              redis-rate-limiter.burstCapacity: ${app.limits.person-burst}
+      - id: people
+        uri: ${PEOPLE_URL}
+        predicates:
+          - Path=/v1/people/**,/v1/organisation/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: work
+        uri: ${WORK_URL}
+        predicates:
+          - Path=/v1/projects/**,/v1/tasks/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: updates
+        uri: ${UPDATES_URL}
+        predicates:
+          - Path=/v1/updates/**,/v1/threads/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: media
+        uri: ${MEDIA_URL}
+        predicates:
+          - Path=/v1/files/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: notification
+        uri: ${NOTIFICATION_URL}
+        predicates:
+          - Path=/v1/notifications/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: dashboard
+        uri: ${DASHBOARD_URL}
+        predicates:
+          - Path=/v1/dashboard/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      # Microsoft sends an admin's browser here, without a token
+      - id: calendar-callback
+        uri: ${CALENDAR_URL}
+        predicates:
+          - Path=/v1/integrations/microsoft/callback
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@byIpAddress}"
+              throwOnLimit: true
+              redis-rate-limiter.replenishRate: ${app.limits.sign-in-per-second}
+              redis-rate-limiter.burstCapacity: ${app.limits.sign-in-burst}
+      - id: calendar
+        uri: ${CALENDAR_URL}
+        predicates:
+          - Path=/v1/holidays/**,/v1/integrations/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+      - id: location
+        uri: ${LOCATION_URL}
+        predicates:
+          - Path=/v1/location/**
+        filters:
+          - name: RequestRateLimiter
+            args: *perPerson
+# Swagger, at /swagger-ui.html. Only for your own machine: see app.show-api-docs
+springdoc:
+  api-docs.enabled: ${app.show-api-docs}
+  swagger-ui:
+    enabled: ${app.show-api-docs}
+    persist-authorization: true
+    display-request-duration: true
+    urls:
+      - {name: "1. Sign-in", url: /docs/identity}
+      - {name: "2. People", url: /docs/people}
+      - {name: "3. Projects and tasks", url: /docs/work}
+      - {name: "4. Updates and comments", url: /docs/updates}
+      - {name: "5. Files", url: /docs/media}
+      - {name: "6. Notifications", url: /docs/notification}
+      - {name: "7. Dashboard", url: /docs/dashboard}
+      - {name: "8. Location", url: /docs/location}
+      - {name: "9. Holidays and Microsoft 365", url: /docs/calendar}
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  otlp.metrics.export.enabled: false
+server:
+  port: 8080
+  shutdown: graceful
+app:
+  show-api-docs: false
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+  # How many proxies you run in front of the gateway. 0 means none, so X-Forwarded-For is ignored.
+  trusted-proxies: ${TRUSTED_PROXIES:0}
+  limits:
+    sign-in-per-second: 2
+    sign-in-burst: 20
+    person-per-second: 20
+    person-burst: 60

@@ -1,0 +1,28 @@
+spring:
+  application.name: calendar-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8089
+app:
+  kafka.replicas: 3
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+    public-paths: /v1/integrations/microsoft/callback
+  service-tokens:
+    url: ${IDENTITY_URL}
+    secret: ${CALENDAR_SERVICE_SECRET}
+  people-url: ${PEOPLE_URL}
+  # Leave client-id empty to run without Microsoft 365. Holidays work either way
+  microsoft:
+    client-id: ${MICROSOFT_CLIENT_ID:}
+    client-secret: ${MICROSOFT_CLIENT_SECRET:}
+    # The public address of /v1/integrations/microsoft/callback, exactly as registered with Microsoft
+    redirect-uri: ${MICROSOFT_REDIRECT_URI:}
+    # Opens the app again afterwards
+    return-to: ${MICROSOFT_RETURN_TO:dailyupdates://microsoft}
+    # A tenant ID if the app is registered for one company only
+    tenant: ${MICROSOFT_TENANT:organizations}
+    # Leave empty to turn off alerts in Teams
+    teams-app-id: ${MICROSOFT_TEAMS_APP_ID:}

@@ -1,0 +1,27 @@
+spring:
+  application.name: notification-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8086
+app:
+  kafka.replicas: 3
+  follow-days-off: true
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+  service-tokens:
+    url: ${IDENTITY_URL}
+    secret: ${NOTIFICATION_SERVICE_SECRET}
+  people-url: ${PEOPLE_URL}
+  calendar-url: ${CALENDAR_URL}
+  sms:
+    provider: msg91
+    msg91.auth-key: ${MSG91_AUTH_KEY:}
+    invite-template-id: ${MSG91_INVITE_TEMPLATE_ID:}
+  push:
+    provider: firebase
+    firebase:
+      project-id: ${FIREBASE_PROJECT_ID:}
+      # The service account's JSON file. Leave empty to use Google's default credentials
+      credentials-file: ${FIREBASE_CREDENTIALS_FILE:}

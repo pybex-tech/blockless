@@ -1,0 +1,7 @@
+# What production does differently from deploy/helm/daily-updates/values.yaml.
+# Its secrets, addresses and image versions are not here: Terraform and Argo CD supply them.
+
+replicas: 2
+requireTwoZones: true
+clamav:
+  replicas: 2

@@ -1,0 +1,14 @@
+# For your own machine only. These keys are public, so never use this profile anywhere else.
+spring:
+  mongodb.uri: mongodb://localhost:27017/people?directConnection=true
+  kafka.bootstrap-servers: localhost:9092
+app:
+  kafka.replicas: 1
+  security.jwks-uri: http://localhost:8081/internal/.well-known/jwks.json
+  people:
+    encryption-key: bG9jYWwtb25seS1wZW9wbGUtZW5jLWtleS0wMDAwMDE=
+    hash-key: bG9jYWwtb25seS1wZW9wbGUtaGFzaC1rZXktMDAwMDE=
+  first-organisation:
+    name: Pune Field Services
+    admin-name: Sameer Khanna
+    admin-phone: "+915550100001"

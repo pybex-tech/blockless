@@ -1,0 +1,7 @@
+# Only the finished jars go into an image
+*
+!services
+services/*/*
+!services/*/target
+services/*/target/*
+!services/*/target/*.jar

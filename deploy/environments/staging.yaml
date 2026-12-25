@@ -1,0 +1,4 @@
+# What staging does differently from deploy/helm/daily-updates/values.yaml.
+# Its secrets, addresses and image versions are not here: Terraform and Argo CD supply them.
+
+replicas: 1   # cheaper, but a release or a lost server can interrupt it for a moment

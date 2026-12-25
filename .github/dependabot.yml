@@ -1,0 +1,8 @@
+# Suggests updates once a week, as pull requests that CI then checks
+version: 2
+updates:
+  - {package-ecosystem: maven, directory: /, schedule: {interval: weekly}, groups: {java: {update-types: [minor, patch]}}}
+  - {package-ecosystem: github-actions, directory: /, schedule: {interval: weekly}, groups: {actions: {patterns: ["*"]}}}
+  - {package-ecosystem: docker, directories: [/, /deploy/connect], schedule: {interval: weekly}}
+  - {package-ecosystem: docker-compose, directory: /, schedule: {interval: weekly}}
+  - {package-ecosystem: terraform, directories: [/deploy/terraform/shared, /deploy/terraform/environment], schedule: {interval: weekly}}

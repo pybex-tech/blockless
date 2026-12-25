@@ -1,0 +1,12 @@
+spring:
+  application.name: dashboard-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8087
+app:
+  kafka.replicas: 3
+  follow-days-off: true
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json

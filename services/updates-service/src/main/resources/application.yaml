@@ -1,0 +1,15 @@
+spring:
+  application.name: updates-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8084
+app:
+  kafka.replicas: 3
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+  service-tokens:
+    url: ${IDENTITY_URL}
+    secret: ${UPDATES_SERVICE_SECRET}
+  media-url: ${MEDIA_URL}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "An organisation, keyed by organisationId",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "organisationId",
+    "actorId",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "ORGANISATION_CHANGED"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "organisationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "timeZone",
+        "workingDays",
+        "workStartsAt",
+        "workEndsAt",
+        "reminderAt",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workingDays": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ]
+          }
+        },
+        "workStartsAt": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+        },
+        "workEndsAt": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+        },
+        "reminderAt": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

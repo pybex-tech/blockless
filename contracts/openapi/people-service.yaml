@@ -1,0 +1,489 @@
+openapi: 3.1.0
+info:
+  title: people-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/people:
+    get:
+      tags:
+      - people
+      operationId: list
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+      - name: managerId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageSummary"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - people
+      operationId: add
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: "Any unique text, new for each thing you create. Send the same\
+          \ one again only to repeat a request that got no answer"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPerson"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Created"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/people/{personId}/invite:
+    post:
+      tags:
+      - people
+      operationId: inviteAgain
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          description: Accepted
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/people/{personId}/deactivate:
+    post:
+      tags:
+      - people
+      operationId: deactivate
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/people/{personId}:
+    get:
+      tags:
+      - people
+      operationId: get
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Details"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      tags:
+      - people
+      operationId: change
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "The version you last read, such as 3. If someone changed it\
+          \ since, the answer is 412"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePerson"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Details"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/organisation:
+    get:
+      tags:
+      - organisation
+      operationId: get_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      tags:
+      - organisation
+      operationId: change_1
+      parameters:
+      - name: If-Match
+        in: header
+        description: "The version you last read, such as 3. If someone changed it\
+          \ since, the answer is 412"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeOrganisation"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/people/me:
+    get:
+      tags:
+      - people
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Details"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    AddPerson:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        phone:
+          type: string
+          minLength: 1
+          pattern: "\\+[1-9]\\d{7,14}"
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+        managerId:
+          type: string
+        projectIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 50
+          minItems: 0
+        workEmail:
+          type: string
+          maxLength: 254
+          minLength: 0
+          pattern: "[^\\s@]+@[^\\s@]+\\.[^\\s@]+"
+      required:
+      - name
+      - phone
+      - role
+    Created:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - INVITED
+          - ACTIVE
+          - DEACTIVATED
+        version:
+          type: integer
+          format: int64
+    ChangePerson:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+        managerId:
+          type: string
+        workEmail:
+          type: string
+          maxLength: 254
+          minLength: 0
+          pattern: "|[^\\s@]+@[^\\s@]+\\.[^\\s@]+"
+    Details:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        workEmail:
+          type: string
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+        status:
+          type: string
+          enum:
+          - INVITED
+          - ACTIVE
+          - DEACTIVATED
+        managerId:
+          type: string
+        managerName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ChangeOrganisation:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+        timeZone:
+          type: string
+        workingDays:
+          type: array
+          items:
+            type: string
+            enum:
+            - MONDAY
+            - TUESDAY
+            - WEDNESDAY
+            - THURSDAY
+            - FRIDAY
+            - SATURDAY
+            - SUNDAY
+        workStartsAt:
+          type: string
+          format: time-local
+        workEndsAt:
+          type: string
+          format: time-local
+        reminderAt:
+          type: string
+          format: time-local
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        timeZone:
+          type: string
+        workingDays:
+          type: array
+          items:
+            type: string
+            enum:
+            - MONDAY
+            - TUESDAY
+            - WEDNESDAY
+            - THURSDAY
+            - FRIDAY
+            - SATURDAY
+            - SUNDAY
+        workStartsAt:
+          type: string
+          format: time-local
+        workEndsAt:
+          type: string
+          format: time-local
+        reminderAt:
+          type: string
+          format: time-local
+        version:
+          type: integer
+          format: int64
+    PageSummary:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Summary"
+        nextCursor:
+          type: string
+    Summary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+        status:
+          type: string
+          enum:
+          - INVITED
+          - ACTIVE
+          - DEACTIVATED
+        managerId:
+          type: string
+        projectCount:
+          type: integer
+          format: int32
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

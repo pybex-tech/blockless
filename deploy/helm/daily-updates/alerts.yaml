@@ -1,0 +1,59 @@
+# The alerts of ARCHITECTURE.md, section 11. Tested by alerts_test.yaml.
+# The stack that runs Prometheus adds general ones, such as a service that keeps restarting.
+groups:
+  - name: daily-updates
+    rules:
+      - alert: SignInCodesFailing
+        expr: sum(increase(signin_codes_total{result="failed"}[10m])) > 2
+        labels: {severity: critical}
+        annotations:
+          summary: Sign-in codes aren't being sent, so people can't sign in
+          action: Check the SMS provider's status page and the balance, then the log of identity-service
+      - alert: SignInCodesSlow
+        expr: max(http_client_requests_seconds_max{service="identity-service", client_name=~".*msg91.*"}) > 4
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: The SMS provider takes over 4 seconds to answer
+          action: Requests are given up after 5 seconds. Check the SMS provider's status page
+      - alert: EventsLate
+        expr: |
+          max by (service) (events_delay_seconds_max) > 60
+          or max by (service) (min_over_time(kafka_consumer_fetch_manager_records_lag_max[5m])) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} is over a minute behind, so what it shows is out of date"
+          action: Normal for a while after a new service starts or after an outage. Otherwise check its log and processor use
+      - alert: EventNotProcessed
+        expr: sum by (service) (increase(events_parked_total[15m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} couldn't process an event and moved it to a dead-letter topic"
+          action: The log of the service says which event and why. The event stays in its .dlt topic for 30 days
+      - alert: OutboxBehind
+        expr: max by (connector) (outbox_streaming_millisecondsbehindsource) > 3600000
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.connector }} is an hour behind MongoDB"
+          action: MongoDB keeps its change log for about 72 hours. After that events are lost, so fix this first
+      - alert: OutboxStopped
+        expr: |
+          max by (connector) (outbox_connector_running_task_count) < 1
+          or absent(outbox_connector_running_task_count)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Events aren't reaching Kafka {{ with $labels.connector }}({{ . }}){{ end }}"
+          action: Check the log of outbox-connect. Events wait safely in the outbox for up to 72 hours
+      - alert: ManyErrors
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum by (service) (rate(http_server_requests_seconds_count[5m])) > 0.01
+          and sum by (service) (increase(http_server_requests_seconds_count{status=~"5.."}[5m])) > 3
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} fails {{ $value | humanizePercentage }} of requests"
+          action: Look for errors in its log. If a release caused it, go back to the version before

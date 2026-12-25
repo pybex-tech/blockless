@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: identity-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/auth/token:
+    post:
+      tags:
+      - auth
+      operationId: exchange
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SignedInView"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /v1/auth/refresh:
+    post:
+      tags:
+      - auth
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /v1/auth/otp:
+    post:
+      tags:
+      - auth
+      operationId: requestCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Challenge"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+  /v1/auth/logout:
+    post:
+      tags:
+      - auth
+      operationId: logout
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/auth/sessions:
+    get:
+      tags:
+      - auth
+      operationId: sessions
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SessionList"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/auth/sessions/{sessionId}:
+    delete:
+      tags:
+      - auth
+      operationId: endSession
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    TokenRequest:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          maxLength: 50
+          minLength: 0
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\d{6}"
+        deviceName:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - challengeId
+      - code
+    PersonView:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - ADMIN
+    SignedInView:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        accessTokenExpiresInSeconds:
+          type: integer
+          format: int64
+        refreshToken:
+          type: string
+        person:
+          $ref: "#/components/schemas/PersonView"
+    Tokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        accessTokenExpiresInSeconds:
+          type: integer
+          format: int64
+        refreshToken:
+          type: string
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - refreshToken
+    CodeRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          pattern: "\\+[1-9]\\d{7,14}"
+      required:
+      - phone
+    Challenge:
+      type: object
+      properties:
+        challengeId:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+        resendAfterSeconds:
+          type: integer
+          format: int64
+    SessionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionView"
+    SessionView:
+      type: object
+      properties:
+        id:
+          type: string
+        deviceName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

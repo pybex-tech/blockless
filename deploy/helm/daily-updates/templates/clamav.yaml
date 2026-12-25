@@ -1,0 +1,55 @@
+{{- $labels := include "labels" (dict "name" "clamav" "root" $) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  labels: {{- $labels | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: clamav}
+  ports:
+    - {name: clamd, port: 3310, targetPort: clamd}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  labels: {{- $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.clamav.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: clamav}
+  template:
+    metadata:
+      labels: {{- $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: clamav
+          image: {{ .Values.clamav.image }}
+          command: ["/init-unprivileged"]   # also keeps the virus list up to date
+          env:
+            - {name: CLAMAV_NO_MILTERD, value: "true"}
+          ports:
+            - {name: clamd, containerPort: 3310}
+          resources: {{- toYaml .Values.clamav.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          startupProbe:
+            tcpSocket: {port: clamd}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: clamd}
+          livenessProbe:
+            tcpSocket: {port: clamd}
+            periodSeconds: 30
+            failureThreshold: 5

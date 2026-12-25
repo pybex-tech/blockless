@@ -1,0 +1,7 @@
+# For your own machine only.
+spring:
+  mongodb.uri: mongodb://localhost:27017/dashboard?directConnection=true
+  kafka.bootstrap-servers: localhost:9092
+app:
+  kafka.replicas: 1
+  security.jwks-uri: http://localhost:8081/internal/.well-known/jwks.json

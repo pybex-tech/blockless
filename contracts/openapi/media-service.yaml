@@ -1,0 +1,227 @@
+openapi: 3.1.0
+info:
+  title: media-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/files:
+    post:
+      tags:
+      - file
+      operationId: start
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartUpload"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Upload"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/files/{fileId}/complete:
+    post:
+      tags:
+      - file
+      operationId: complete
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/files/{fileId}:
+    get:
+      tags:
+      - file
+      operationId: get
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - file
+      operationId: delete
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/files/{fileId}/link:
+    get:
+      tags:
+      - file
+      operationId: link
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Link"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    StartUpload:
+      type: object
+      properties:
+        projectId:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}/\\\\]*"
+        contentType:
+          type: string
+          minLength: 1
+        sizeBytes:
+          type: integer
+          format: int64
+          maximum: 10485760
+          minimum: 1
+      required:
+      - contentType
+      - name
+      - projectId
+    Upload:
+      type: object
+      properties:
+        id:
+          type: string
+        uploadUrl:
+          type: string
+        uploadHeaders:
+          type: object
+          additionalProperties:
+            type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - WAITING
+          - SCANNING
+          - READY
+          - REJECTED
+          - DELETED
+        problem:
+          type: string
+          enum:
+          - VIRUS_FOUND
+          - NOT_WHAT_IT_CLAIMS
+    Link:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

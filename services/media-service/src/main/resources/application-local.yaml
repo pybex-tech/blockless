@@ -1,0 +1,15 @@
+# For your own machine only. These keys are public, so never use this profile anywhere else.
+spring:
+  mongodb.uri: mongodb://localhost:27017/media?directConnection=true
+  kafka.bootstrap-servers: localhost:9092
+app:
+  kafka.replicas: 1
+  security.jwks-uri: http://localhost:8081/internal/.well-known/jwks.json
+  storage:
+    bucket: daily-updates-files
+    create-bucket: true
+    endpoint: http://localhost:8333
+    access-key: local-only
+    secret-key: local-only-storage-secret
+  # Finds only the standard antivirus test file. ClamAV needs over 1 GB of memory, so it isn't used locally
+  scanner.provider: test-file-only

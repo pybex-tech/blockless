@@ -1,0 +1,19 @@
+spring:
+  application.name: people-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8082
+app:
+  kafka.replicas: 3
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+  people:
+    encryption-key: ${PEOPLE_ENCRYPTION_KEY}
+    hash-key: ${PEOPLE_HASH_KEY}
+  # Creates the first organisation and admin when the database is empty
+  first-organisation:
+    name: ${FIRST_ORGANISATION_NAME:}
+    admin-name: ${FIRST_ADMIN_NAME:}
+    admin-phone: ${FIRST_ADMIN_PHONE:}

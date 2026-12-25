@@ -1,0 +1,17 @@
+# For your own machine only. These keys are public, so never use this profile anywhere else.
+spring:
+  mongodb.uri: mongodb://localhost:27017/identity?directConnection=true
+  data.redis.host: localhost
+  kafka.bootstrap-servers: localhost:9092
+app:
+  kafka.replicas: 1
+  identity:
+    people-url: http://localhost:8082
+    encryption-key: bG9jYWwtb25seS1pZGVudGl0eS1lbmMta2V5LTAwMDE=
+    hash-key: bG9jYWwtb25seS1pZGVudGl0eS1oYXNoLWtleS0wMDE=
+    code-template-id: sign-in code
+    service-secrets:
+      updates-service: local-only-updates-service-secret-0001
+      notification-service: local-only-notification-service-secret-0001
+      calendar-service: local-only-calendar-service-secret-0001
+  sms.provider: log

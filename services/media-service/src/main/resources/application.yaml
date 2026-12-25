@@ -1,0 +1,22 @@
+spring:
+  application.name: media-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8085
+app:
+  kafka.replicas: 3
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    jwks-uri: ${IDENTITY_URL}/internal/.well-known/jwks.json
+  storage:
+    bucket: ${S3_BUCKET}
+    region: ${AWS_REGION:ap-south-1}
+    # Leave these empty on AWS, where the service signs in with its own role
+    endpoint: ${S3_ENDPOINT:}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+  scanner:
+    provider: clamav
+    host: ${CLAMAV_HOST:}
+    port: ${CLAMAV_PORT:3310}

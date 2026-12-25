@@ -1,0 +1,18 @@
+# Settings shared by every service. Imported by each application.yaml.
+# Imported values win over the file that imports them, so don't repeat these keys there.
+spring:
+  threads.virtual.enabled: true
+  kafka:
+    consumer:
+      group-id: ${spring.application.name}${app.kafka.group-suffix:}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer.acks: all
+  jackson.deserialization.fail-on-unknown-properties: false
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  # Traces are sent only if management.opentelemetry.tracing.export.otlp.endpoint is set. Metrics are scraped instead.
+  otlp.metrics.export.enabled: false
+server:
+  shutdown: graceful

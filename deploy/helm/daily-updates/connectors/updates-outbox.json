@@ -1,0 +1,16 @@
+{
+  "connector.class": "io.debezium.connector.mongodb.MongoDbConnector",
+  "tasks.max": "1",
+  "mongodb.connection.string": "${env:OUTBOX_MONGODB_URI}",
+  "topic.prefix": "updates-outbox",
+  "capture.scope": "collection",
+  "capture.target": "updates.outbox",
+  "collection.include.list": "updates.outbox",
+  "snapshot.mode": "when_needed",
+  "tombstones.on.delete": "false",
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "transforms": "outbox",
+  "transforms.outbox.type": "io.debezium.connector.mongodb.transforms.outbox.MongoEventRouter",
+  "transforms.outbox.route.topic.replacement": "${routedByValue}"
+}

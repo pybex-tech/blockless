@@ -1,0 +1,676 @@
+openapi: 3.1.0
+info:
+  title: work-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/tasks/{taskId}/assignee:
+    put:
+      tags:
+      - task
+      operationId: reassign
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "The version you last read, such as 3. If someone changed it\
+          \ since, the answer is 412"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reassign"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/projects/{projectId}/members/{personId}:
+    put:
+      tags:
+      - project
+      operationId: addMember
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - project
+      operationId: removeMember
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/tasks:
+    get:
+      tags:
+      - task
+      operationId: list
+      parameters:
+      - name: assigneeId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ON_TRACK
+          - BLOCKED
+          - COMPLETED
+          - CANCELLED
+      - name: dueBefore
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - task
+      operationId: create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: "Any unique text, new for each thing you create. Send the same\
+          \ one again only to repeat a request that got no answer"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTask"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/projects:
+    get:
+      tags:
+      - project
+      operationId: list_1
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - ARCHIVED
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageSummary"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - project
+      operationId: create_1
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: "Any unique text, new for each thing you create. Send the same\
+          \ one again only to repeat a request that got no answer"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProject"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Created"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/tasks/{taskId}:
+    get:
+      tags:
+      - task
+      operationId: get
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - task
+      operationId: cancel
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      tags:
+      - task
+      operationId: edit
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "The version you last read, such as 3. If someone changed it\
+          \ since, the answer is 412"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditTask"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/projects/{projectId}:
+    get:
+      tags:
+      - project
+      operationId: get_1
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Details"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    patch:
+      tags:
+      - project
+      operationId: change
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "The version you last read, such as 3. If someone changed it\
+          \ since, the answer is 412"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeProject"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Details"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/projects/{projectId}/members:
+    get:
+      tags:
+      - project
+      operationId: members
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Members"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    Reassign:
+      type: object
+      properties:
+        assigneeId:
+          type: string
+          minLength: 1
+      required:
+      - assigneeId
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        details:
+          type: string
+        project:
+          $ref: "#/components/schemas/Named"
+        assignee:
+          $ref: "#/components/schemas/Named"
+        creator:
+          $ref: "#/components/schemas/Named"
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ON_TRACK
+          - BLOCKED
+          - COMPLETED
+          - CANCELLED
+        dueDate:
+          type: string
+          format: date
+        commentCount:
+          type: integer
+          format: int32
+        updatedToday:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    CreateTask:
+      type: object
+      properties:
+        projectId:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+        details:
+          type: string
+          maxLength: 5000
+          minLength: 0
+        assigneeId:
+          type: string
+          minLength: 1
+        dueDate:
+          type: string
+          format: date
+      required:
+      - assigneeId
+      - dueDate
+      - name
+      - projectId
+    CreateProject:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        managerId:
+          type: string
+          minLength: 1
+        memberIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 200
+          minItems: 0
+      required:
+      - managerId
+      - name
+    Created:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int64
+    EditTask:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: .*\S.*
+        details:
+          type: string
+          maxLength: 5000
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
+    ChangeProject:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        managerId:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+    Details:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        manager:
+          $ref: "#/components/schemas/PersonName"
+        memberCount:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    PersonName:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Summary:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        needUpdateToday:
+          type: integer
+          format: int64
+    TaskPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/View"
+        summary:
+          $ref: "#/components/schemas/Summary"
+        nextCursor:
+          type: string
+    PageSummary:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Summary"
+        nextCursor:
+          type: string
+    MemberView:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        projectManager:
+          type: boolean
+    Members:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberView"
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

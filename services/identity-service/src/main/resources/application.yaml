@@ -1,0 +1,26 @@
+spring:
+  application.name: identity-service
+  config.import: classpath:daily-updates-defaults.yaml
+  mongodb.uri: ${MONGODB_URI}
+  data.redis:
+    host: ${REDIS_HOST}
+    port: ${REDIS_PORT:6379}
+  kafka.bootstrap-servers: ${KAFKA_SERVERS}
+server.port: 8081
+app:
+  kafka.replicas: 3
+  security:
+    issuer: ${TOKEN_ISSUER:https://identity.daily-updates}
+    public-paths: /v1/auth/otp,/v1/auth/token,/v1/auth/refresh,/internal/.well-known/jwks.json,/internal/service-tokens
+  identity:
+    people-url: ${PEOPLE_URL}
+    encryption-key: ${IDENTITY_ENCRYPTION_KEY}
+    hash-key: ${IDENTITY_HASH_KEY}
+    code-template-id: ${MSG91_CODE_TEMPLATE_ID:}
+    service-secrets:
+      updates-service: ${UPDATES_SERVICE_SECRET}
+      notification-service: ${NOTIFICATION_SERVICE_SECRET}
+      calendar-service: ${CALENDAR_SERVICE_SECRET}
+  sms:
+    provider: msg91
+    msg91.auth-key: ${MSG91_AUTH_KEY:}

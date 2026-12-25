@@ -1,0 +1,45 @@
+# Run with: promtool test rules alerts_test.yaml
+rule_files: [alerts.yaml]
+evaluation_interval: 30s
+tests:
+  - name: all is well
+    interval: 30s
+    input_series:
+      - {series: 'signin_codes_total{result="sent",service="identity-service"}', values: 0+5x60}
+      - {series: 'events_parked_total{service="work-service"}', values: 0x60}
+      - {series: 'events_delay_seconds_max{service="work-service"}', values: 0.4x60}
+      - {series: 'kafka_consumer_fetch_manager_records_lag_max{service="work-service"}', values: 0 3 0 0 7 0x55}
+      - {series: 'outbox_streaming_millisecondsbehindsource{connector="work-outbox"}', values: 900x60}
+      - {series: 'outbox_connector_running_task_count{connector="work-outbox"}', values: 1x60}
+      - {series: 'http_server_requests_seconds_count{service="work-service",status="200"}', values: 0+100x60}
+      - {series: 'http_server_requests_seconds_count{service="work-service",status="503"}', values: 0 0 1x58}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertstate="firing"})', eval_time: 25m, exp_samples: []}
+  - name: everything is broken
+    interval: 30s
+    input_series:
+      - {series: 'signin_codes_total{result="failed",service="identity-service"}', values: 1+1x60}
+      - {series: 'http_client_requests_seconds_max{service="identity-service",client_name="control.msg91.com"}', values: 5x60}
+      - {series: 'events_parked_total{service="work-service"}', values: 0x40 1x20}
+      - {series: 'events_delay_seconds_max{service="work-service"}', values: 90x60}
+      - {series: 'kafka_consumer_fetch_manager_records_lag_max{service="dashboard-service"}', values: 40x60}
+      - {series: 'outbox_streaming_millisecondsbehindsource{connector="work-outbox"}', values: 4000000x60}
+      - {series: 'outbox_connector_running_task_count{connector="work-outbox"}', values: 0x60}
+      - {series: 'http_server_requests_seconds_count{service="work-service",status="200"}', values: 0+100x60}
+      - {series: 'http_server_requests_seconds_count{service="work-service",status="500"}', values: 0+5x60}
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 25m
+        exp_samples:
+          - {labels: '{alertname="SignInCodesFailing"}', value: 1}
+          - {labels: '{alertname="SignInCodesSlow"}', value: 1}
+          - {labels: '{alertname="EventsLate"}', value: 2}
+          - {labels: '{alertname="EventNotProcessed"}', value: 1}
+          - {labels: '{alertname="OutboxBehind"}', value: 1}
+          - {labels: '{alertname="OutboxStopped"}', value: 1}
+          - {labels: '{alertname="ManyErrors"}', value: 1}
+  - name: Kafka Connect is gone
+    interval: 30s
+    input_series: []
+    promql_expr_test:
+      - {expr: 'count by (alertname) (ALERTS{alertstate="firing"})', eval_time: 10m, exp_samples: [{labels: '{alertname="OutboxStopped"}', value: 1}]}

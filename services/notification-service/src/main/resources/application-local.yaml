@@ -1,0 +1,16 @@
+# For your own machine only. This secret is public, so never use this profile anywhere else.
+spring:
+  mongodb.uri: mongodb://localhost:27017/notification?directConnection=true
+  kafka.bootstrap-servers: localhost:9092
+app:
+  kafka.replicas: 1
+  security.jwks-uri: http://localhost:8081/internal/.well-known/jwks.json
+  service-tokens:
+    url: http://localhost:8081
+    secret: local-only-notification-service-secret-0001
+  people-url: http://localhost:8082
+  calendar-url: http://localhost:8089
+  sms:
+    provider: log
+    invite-template-id: invitation
+  push.provider: log

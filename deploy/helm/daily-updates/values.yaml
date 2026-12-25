@@ -1,0 +1,104 @@
+# Defaults for every environment. What differs per environment is in deploy/environments, and passwords and
+# addresses come from the secrets store (see templates/secrets.yaml).
+
+image:
+  registry: ""   # images are <registry>/<service>:<tag>, and <registry>/outbox-connect:<tag>
+  tag: ""
+
+replicas: 2
+# Refuse to put both copies of a service in one zone. Needs nodes in at least two zones
+requireTwoZones: false
+resources:
+  requests: {cpu: 200m, memory: 768Mi}
+  limits: {memory: 768Mi}
+
+# calls: the services this one calls. Sets its *_URL variables, and lets it through the other's network policy.
+#        Every service except identity-service also calls identity-service, for the keys that check tokens.
+# outside: values a person fills in by hand, because they come from another company
+# maxReplicas: scales up to this many copies when busy
+services:
+  api-gateway:
+    port: 8080
+    calls: [people-service, work-service, updates-service, media-service, notification-service, dashboard-service, location-service, calendar-service]
+    maxReplicas: 6
+  identity-service:
+    port: 8081
+    calls: [people-service]
+    outside: [MSG91_AUTH_KEY, MSG91_CODE_TEMPLATE_ID]
+  people-service:
+    port: 8082
+    outside: [FIRST_ORGANISATION_NAME, FIRST_ADMIN_NAME, FIRST_ADMIN_PHONE]
+  work-service:
+    port: 8083
+  updates-service:
+    port: 8084
+    calls: [media-service]
+  media-service:
+    port: 8085
+    calls: [clamav]
+  notification-service:
+    port: 8086
+    calls: [people-service, calendar-service]
+    outside: [MSG91_AUTH_KEY, MSG91_INVITE_TEMPLATE_ID, FIREBASE_PROJECT_ID, FIREBASE_CREDENTIALS_JSON]
+  dashboard-service:
+    port: 8087
+    maxReplicas: 4
+  location-service:
+    port: 8088
+    outside: [GOOGLE_MAPS_API_KEY]
+    maxReplicas: 4
+    # env: {LOCATION_KEEP_HISTORY: "false"}   # stores only where people are now
+  calendar-service:
+    port: 8089
+    calls: [people-service]
+    outside: [MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_TEAMS_APP_ID]   # may stay empty
+
+# Extra variables for every service
+env: {}
+
+secrets:
+  # aws:      External Secrets Operator reads AWS Secrets Manager and keeps the Kubernetes secrets up to date
+  # existing: you create one Kubernetes secret per service yourself, named after the service, plus outbox-connect
+  source: aws
+  aws:
+    region: ap-south-1
+    prefix: ""   # for example daily-updates/staging
+
+kafka:
+  # Leave empty for a Kafka without passwords
+  saslMechanism: SCRAM-SHA-512
+  securityProtocol: SASL_SSL
+  replicas: 3
+redis:
+  tls: true
+
+ingress:
+  enabled: true
+  className: alb
+  host: ""
+  # How many proxies stand between the internet and the gateway. Sign-in limits use the wrong address if this is wrong
+  proxies: 1
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+
+clamav:
+  image: clamav/clamav-debian:1.5.5
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 2Gi}
+    limits: {memory: 4Gi}   # it holds two copies of the virus list while updating
+
+# Debezium on Kafka Connect: moves events from each service's outbox to Kafka. Its image is made from deploy/connect
+connect:
+  resources:
+    requests: {cpu: 200m, memory: 1Gi}
+    limits: {memory: 1Gi}
+
+monitoring:
+  enabled: true
+  namespace: monitoring   # where Prometheus runs. It may read the metrics of every service

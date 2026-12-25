@@ -1,0 +1,63 @@
+{{- /* Each service accepts calls only from the services that list it under "calls", and from Prometheus */}}
+{{- range $name, $service := .Values.services }}
+{{- $callers := include "callersOf" (dict "target" $name "root" $) | fromJsonArray }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+  policyTypes: [Ingress]
+  ingress:
+    {{- if eq $name "api-gateway" }}
+    - ports: [{port: http}]   # the load balancer
+    {{- else }}
+    - ports: [{port: http}]
+      from:
+        {{- if $callers }}
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: {{ $callers | toJson }}}
+        {{- end }}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $.Values.monitoring.namespace }}}
+    {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clamav
+  labels: {{- include "labels" (dict "name" "clamav" "root" $) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: clamav}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: clamd}]
+      from:
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: {{ include "callersOf" (dict "target" "clamav" "root" $) }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: outbox-connect
+  labels: {{- include "labels" (dict "name" "outbox-connect" "root" $) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: outbox-connect}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: http}]
+      from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: register-connectors}
+    - ports: [{port: metrics}]
+      from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Values.monitoring.namespace }}}

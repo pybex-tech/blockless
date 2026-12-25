@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform
+description: What a new cluster needs before and around the services, and Argo CD's list of what to keep installed
+type: application
+version: 0.1.0

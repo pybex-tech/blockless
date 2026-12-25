@@ -1,0 +1,163 @@
+{{- range $name, $service := .Values.services }}
+{{- $labels := include "labels" (dict "name" $name "root" $) }}
+{{- $calls := include "callsOf" (dict "name" $name "service" $service) | fromJsonArray }}
+{{- $scales := gt (int ($service.maxReplicas | default 0)) (int $.Values.replicas) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: {{ $name }}}
+  ports:
+    - {name: http, port: {{ $service.port }}, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  {{- if not $scales }}
+  replicas: {{ $.Values.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+  template:
+    metadata:
+      labels: {{- $labels | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          {{- if $.Values.requireTwoZones }}
+          minDomains: 2
+          {{- end }}
+          whenUnsatisfiable: {{ ternary "DoNotSchedule" "ScheduleAnyway" $.Values.requireTwoZones }}
+          matchLabelKeys: [pod-template-hash]
+          labelSelector: &pods
+            matchLabels: {app.kubernetes.io/name: {{ $name }}}
+        - topologyKey: kubernetes.io/hostname
+          maxSkew: 1
+          whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys: [pod-template-hash]
+          labelSelector: *pods
+      containers:
+        - name: app
+          image: {{ include "image" (dict "name" $name "root" $) }}
+          ports:
+            - {name: http, containerPort: {{ $service.port }}}
+          envFrom:
+            - secretRef: {name: {{ $name }}}
+          env:
+            {{- range $calls }}
+            {{- if eq . "clamav" }}
+            - {name: CLAMAV_HOST, value: clamav}
+            {{- else }}
+            - {name: {{ include "urlVariable" . }}, value: "http://{{ . }}:{{ (index $.Values.services .).port }}"}
+            {{- end }}
+            {{- end }}
+            {{- if eq $name "api-gateway" }}
+            - {name: TRUSTED_PROXIES, value: {{ $.Values.ingress.proxies | quote }}}
+            {{- else }}
+            - {name: APP_KAFKA_REPLICAS, value: {{ $.Values.kafka.replicas | quote }}}
+            {{- if $.Values.kafka.saslMechanism }}
+            - {name: SPRING_KAFKA_SECURITY_PROTOCOL, value: {{ $.Values.kafka.securityProtocol }}}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_MECHANISM, value: {{ $.Values.kafka.saslMechanism }}}
+            {{- end }}
+            {{- end }}
+            {{- if eq $name "calendar-service" }}
+            - {name: MICROSOFT_REDIRECT_URI, value: "https://{{ $.Values.ingress.host }}/v1/integrations/microsoft/callback"}
+            {{- end }}
+            {{- if $.Values.redis.tls }}
+            - {name: SPRING_DATA_REDIS_SSL_ENABLED, value: "true"}
+            {{- end }}
+            {{- if has "FIREBASE_CREDENTIALS_JSON" ($service.outside | default list) }}
+            - {name: FIREBASE_CREDENTIALS_FILE, value: /secrets/firebase.json}
+            {{- end }}
+            {{- range $key, $value := merge (dict) ($service.env | default dict) $.Values.env }}
+            - {name: {{ $key }}, value: {{ $value | quote }}}
+            {{- end }}
+          resources: {{- toYaml ($service.resources | default $.Values.resources) | nindent 12 }}
+          securityContext: {{- include "containerSecurity" $ | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 100   # up to 5 minutes, for when every service starts at once
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              sleep: {seconds: 15}   # time for the load balancer to stop sending requests here
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if has "FIREBASE_CREDENTIALS_JSON" ($service.outside | default list) }}
+            - {name: secrets, mountPath: /secrets, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+        {{- if has "FIREBASE_CREDENTIALS_JSON" ($service.outside | default list) }}
+        - name: secrets
+          secret:
+            secretName: {{ $name }}
+            items: [{key: FIREBASE_CREDENTIALS_JSON, path: firebase.json}]
+        {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+{{- if $scales }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: {{ $.Values.replicas }}
+  maxReplicas: {{ $service.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: AverageValue, averageValue: 700m}
+  behavior:
+    scaleUp:
+      # Starting Java uses a lot of processor time for a moment, which isn't a reason to start even more
+      stabilizationWindowSeconds: 60
+{{- end }}
+{{- end }}

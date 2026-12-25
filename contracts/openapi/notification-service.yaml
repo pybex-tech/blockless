@@ -1,0 +1,321 @@
+openapi: 3.1.0
+info:
+  title: notification-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/notifications/preferences:
+    get:
+      tags:
+      - notification
+      operationId: preferences
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PushPreferences"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - notification
+      operationId: change
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushPreferences"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PushPreferences"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/notifications/devices/{deviceId}:
+    put:
+      tags:
+      - notification
+      operationId: register
+      parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDevice"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - notification
+      operationId: unregister
+      parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/notifications/{notificationId}/read:
+    post:
+      tags:
+      - notification
+      operationId: markRead
+      parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/notifications/reminders:
+    post:
+      tags:
+      - notification
+      operationId: remind
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Remind"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/notifications/read-all:
+    post:
+      tags:
+      - notification
+      operationId: markAllRead
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/notifications:
+    get:
+      tags:
+      - notification
+      operationId: list
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InboxPage"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    PushPreferences:
+      type: object
+      properties:
+        tasks:
+          type: boolean
+        updates:
+          type: boolean
+        comments:
+          type: boolean
+        reminders:
+          type: boolean
+        teams:
+          type: boolean
+      required:
+      - comments
+      - reminders
+      - tasks
+      - updates
+    RegisterDevice:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          minLength: 0
+        platform:
+          type: string
+          enum:
+          - ANDROID
+          - IOS
+      required:
+      - platform
+      - token
+    Remind:
+      type: object
+      properties:
+        personIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 200
+          minItems: 0
+      required:
+      - personIds
+    Result:
+      type: object
+      properties:
+        sent:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+    InboxPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/View"
+        unreadCount:
+          type: integer
+          format: int64
+        nextCursor:
+          type: string
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+        topic:
+          type: string
+          enum:
+          - TASKS
+          - UPDATES
+          - COMMENTS
+          - REMINDERS
+        actor:
+          $ref: "#/components/schemas/Named"
+        title:
+          type: string
+        body:
+          type: string
+        task:
+          $ref: "#/components/schemas/Named"
+        project:
+          $ref: "#/components/schemas/Named"
+        createdAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

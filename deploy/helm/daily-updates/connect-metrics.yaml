@@ -1,0 +1,13 @@
+# What Kafka Connect reports to Prometheus. alerts.yaml uses these names
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+includeObjectNames:
+  - debezium.mongodb:type=connector-metrics,context=streaming,*
+  - kafka.connect:type=connect-worker-metrics,connector=*
+rules:
+  - pattern: 'debezium.mongodb<type=connector-metrics, context=streaming, server=([^,>]+).*><>(\w+)'
+    name: outbox_streaming_$2
+    labels: {connector: "$1"}
+  - pattern: 'kafka.connect<type=connect-worker-metrics, connector=([^>]+)><>(connector-\w+-task-count)'
+    name: outbox_$2
+    labels: {connector: "$1"}

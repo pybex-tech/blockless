@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A person, keyed by personId. Must never contain a phone number",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "organisationId",
+    "actorId",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "PERSON_INVITED",
+        "PERSON_ACTIVATED",
+        "PERSON_CHANGED",
+        "PERSON_DEACTIVATED"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "organisationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "role",
+        "status",
+        "startingProjectIds",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "EMPLOYEE",
+            "MANAGER",
+            "ADMIN"
+          ]
+        },
+        "managerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "INVITED",
+            "ACTIVE",
+            "DEACTIVATED"
+          ]
+        },
+        "startingProjectIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "phone": false
+      }
+    }
+  }
+}

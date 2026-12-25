@@ -1,0 +1,361 @@
+openapi: 3.1.0
+info:
+  title: updates-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/updates:
+    get:
+      tags:
+      - update
+      operationId: list
+      parameters:
+      - name: personId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ON_TRACK
+          - BLOCKED
+          - COMPLETED
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageView"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - update
+      operationId: post
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: "Any unique text, new for each thing you create. Send the same\
+          \ one again only to repeat a request that got no answer"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostUpdate"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/threads/{taskId}/comments:
+    post:
+      tags:
+      - thread
+      operationId: comment
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        description: "Any unique text, new for each thing you create. Send the same\
+          \ one again only to repeat a request that got no answer"
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddComment"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/updates/{updateId}:
+    get:
+      tags:
+      - update
+      operationId: get
+      parameters:
+      - name: updateId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/threads/{taskId}:
+    get:
+      tags:
+      - thread
+      operationId: list_1
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageView"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/threads/{taskId}/comments/{commentId}:
+    delete:
+      tags:
+      - thread
+      operationId: deleteComment
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    PostUpdate:
+      type: object
+      properties:
+        taskId:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ON_TRACK
+          - BLOCKED
+          - COMPLETED
+        note:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        fileIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 10
+          minItems: 0
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - status
+      - taskId
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+        task:
+          $ref: "#/components/schemas/Named"
+        project:
+          $ref: "#/components/schemas/Named"
+        person:
+          $ref: "#/components/schemas/Named"
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ON_TRACK
+          - BLOCKED
+          - COMPLETED
+        note:
+          type: string
+        fileIds:
+          type: array
+          items:
+            type: string
+        workDate:
+          type: string
+          format: date
+        writtenAt:
+          type: string
+          format: date-time
+        postedAt:
+          type: string
+          format: date-time
+    AddComment:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        fileIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 10
+          minItems: 0
+    PageView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/View"
+        nextCursor:
+          type: string
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

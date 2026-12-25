@@ -1,0 +1,152 @@
+{{- $labels := include "labels" (dict "name" "outbox-connect" "root" $) }}
+{{- $connectors := (.Files.Glob "connectors/*.json").AsConfig }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbox-connect
+  labels: {{- $labels | nindent 4 }}
+data:
+  {{- $connectors | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbox-connect-metrics
+  labels: {{- $labels | nindent 4 }}
+data:
+  metrics.yaml: {{ .Files.Get "connect-metrics.yaml" | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: outbox-connect
+  labels: {{- $labels | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: outbox-connect}
+  ports:
+    - {name: http, port: 8083, targetPort: http}
+    - {name: metrics, port: 9404, targetPort: metrics}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: outbox-connect
+  labels: {{- $labels | nindent 4 }}
+spec:
+  replicas: 1   # if it stops, events wait in the outbox until it is back
+  strategy: {type: Recreate}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: outbox-connect}
+  template:
+    metadata:
+      labels: {{- $labels | nindent 8 }}
+      annotations:
+        checksum/metrics: {{ .Files.Get "connect-metrics.yaml" | sha256sum | trunc 16 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: connect
+          image: {{ include "image" (dict "name" "outbox-connect" "root" $) }}
+          env:
+            - {name: BOOTSTRAP_SERVERS, valueFrom: {secretKeyRef: {name: outbox-connect, key: KAFKA_SERVERS}}}
+            - {name: OUTBOX_MONGODB_URI, valueFrom: {secretKeyRef: {name: outbox-connect, key: OUTBOX_MONGODB_URI}}}
+            - {name: GROUP_ID, value: outbox}
+            - {name: CONFIG_STORAGE_TOPIC, value: connect-configs}
+            - {name: OFFSET_STORAGE_TOPIC, value: connect-offsets}
+            - {name: STATUS_STORAGE_TOPIC, value: connect-status}
+            - {name: CONNECT_OFFSET_STORAGE_PARTITIONS, value: "1"}
+            - {name: CONNECT_STATUS_STORAGE_PARTITIONS, value: "1"}
+            {{- range list "CONFIG" "OFFSET" "STATUS" }}
+            - {name: CONNECT_{{ . }}_STORAGE_REPLICATION_FACTOR, value: {{ $.Values.kafka.replicas | quote }}}
+            {{- end }}
+            # The connectors read the database address from the environment, so that Connect doesn't store the password in Kafka
+            - {name: CONNECT_CONFIG_PROVIDERS, value: env}
+            - {name: CONNECT_CONFIG_PROVIDERS_ENV_CLASS, value: org.apache.kafka.common.config.provider.EnvVarConfigProvider}
+            - {name: CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN, value: OUTBOX_MONGODB_URI}
+            {{- if .Values.kafka.saslMechanism }}
+            {{- range list "CONNECT" "CONNECT_PRODUCER" "CONNECT_CONSUMER" }}
+            - {name: {{ . }}_SECURITY_PROTOCOL, value: {{ $.Values.kafka.securityProtocol }}}
+            - {name: {{ . }}_SASL_MECHANISM, value: {{ $.Values.kafka.saslMechanism }}}
+            - {name: {{ . }}_SASL_JAAS_CONFIG, valueFrom: {secretKeyRef: {name: outbox-connect, key: KAFKA_LOGIN}}}
+            {{- end }}
+            {{- end }}
+            - {name: HEAP_OPTS, value: "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"}
+            - {name: ENABLE_JMX_EXPORTER, value: "true"}
+          ports:
+            - {name: http, containerPort: 8083}
+            - {name: metrics, containerPort: 9404}
+          resources: {{- toYaml .Values.connect.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: metrics, mountPath: /kafka/config/metrics.yaml, subPath: metrics.yaml}
+      volumes:
+        - name: metrics
+          configMap: {name: outbox-connect-metrics}
+---
+# Runs after every install and upgrade. Safe to repeat
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: register-connectors
+  labels: {{- include "labels" (dict "name" "register-connectors" "root" $) | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" "register-connectors" "root" $) | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: register
+          image: {{ include "image" (dict "name" "outbox-connect" "root" $) }}   # it is already on the node, and has curl
+          command: ["bash", "/scripts/register.sh", "http://outbox-connect:8083", "/connectors"]
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 64Mi}
+          securityContext: {{- include "containerSecurity" $ | nindent 12 }}
+          volumeMounts:
+            - {name: connectors, mountPath: /connectors}
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: connectors
+          configMap: {name: outbox-connect}
+        - name: scripts
+          configMap: {name: register-connectors}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: register-connectors
+  labels: {{- $labels | nindent 4 }}
+data:
+  register.sh: {{ .Files.Get "scripts/register.sh" | quote }}

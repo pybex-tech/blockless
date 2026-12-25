@@ -1,0 +1,39 @@
+name: Release to production
+
+# Started by hand. Moves the "production" branch to a commit that staging has run, and Argo CD installs it.
+# To go back, run it again with the commit before.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit ID. Leave empty for what staging runs now
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: production
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production   # GitHub asks the reviewers you set for this environment first
+    steps:
+      - name: Move the production branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          commit="${COMMIT:-$(gh api "$api/git/ref/heads/staging" --jq .object.sha)}"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the full 40-character commit ID"; exit 1; }
+          # "behind" and "identical" mean staging already contains this commit
+          state="$(gh api "$api/compare/staging...$commit" --jq .status)"
+          [[ "$state" = behind || "$state" = identical ]] || { echo "::error::Staging never ran this commit"; exit 1; }
+          if gh api "$api/git/ref/heads/production" > /dev/null 2>&1; then
+            gh api -X PATCH "$api/git/refs/heads/production" -f sha="$commit" -F force=true
+          else
+            gh api -X POST "$api/git/refs" -f ref=refs/heads/production -f sha="$commit"
+          fi
+          echo "Production moves to $commit" >> "$GITHUB_STEP_SUMMARY"

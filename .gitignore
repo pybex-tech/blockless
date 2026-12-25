@@ -1,0 +1,12 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.run/
+.env
+.terraform/
+*.tfstate*
+*.tfplan
+/argocd
+/argocd.pub

@@ -1,0 +1,19 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  labels: {{- include "labels" (dict "name" "api-gateway" "root" $) | nindent 4 }}
+  annotations: {{- toYaml .Values.ingress.annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ required "ingress.host is needed" .Values.ingress.host }}
+      http:
+        paths:
+          # Only the API. Health and metrics under /actuator stay inside
+          - path: /v1/
+            pathType: Prefix
+            backend:
+              service: {name: api-gateway, port: {name: http}}
+{{- end }}

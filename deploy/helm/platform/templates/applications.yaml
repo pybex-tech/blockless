@@ -1,0 +1,117 @@
+{{- /* Argo CD installs these and keeps them as described here. Order doesn't matter: a part that needs another is retried */}}
+{{- define "keepInstalled" }}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 20
+      refresh: true   # retry with the newest commit, so that a fix is picked up at once
+      backoff: {duration: 15s, factor: 2, maxDuration: 3m}
+{{- end }}
+# Copies passwords and keys from AWS Secrets Manager
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets
+  namespace: argocd
+spec:
+  project: default
+  destination: {server: https://kubernetes.default.svc, namespace: external-secrets}
+  source:
+    repoURL: https://charts.external-secrets.io
+    chart: external-secrets
+    targetRevision: {{ .Values.versions.externalSecrets }}
+    helm:
+      valuesObject:
+        serviceAccount: {name: external-secrets}
+  {{- include "keepInstalled" . }}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+---
+# Prometheus, Grafana and alerts
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  destination: {server: https://kubernetes.default.svc, namespace: monitoring}
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: {{ .Values.versions.prometheusStack }}
+    helm:
+      releaseName: monitoring
+      valuesObject:
+        # AWS runs these parts itself, so there is nothing to watch
+        kubeControllerManager: {enabled: false}
+        kubeScheduler: {enabled: false}
+        kubeEtcd: {enabled: false}
+        kubeProxy: {enabled: false}
+        coreDns: {enabled: false}
+        # A check of alert rules that needs setup jobs, which can block a sync. CI tests our rules instead
+        prometheusOperator: {admissionWebhooks: {enabled: false}, tls: {enabled: false}}
+        prometheus:
+          prometheusSpec:
+            retention: 15d
+            # Also use the rules and targets that the daily-updates chart adds
+            serviceMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources: {requests: {cpu: 200m, memory: 1Gi}, limits: {memory: 2Gi}}
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources: {requests: {storage: 20Gi}}
+        alertmanager:
+          serviceAccount: {name: alertmanager}
+          config:
+            route:
+              receiver: email
+              group_by: [alertname, service]
+              repeat_interval: 12h
+              routes:
+                - {receiver: nobody, matchers: ['alertname =~ "Watchdog|InfoInhibitor"']}
+                - {receiver: nobody, matchers: ['severity = "info"']}
+            receivers:
+              - name: nobody
+              - name: email
+                sns_configs:
+                  - topic_arn: {{ required "aws.alertTopicArn is needed" .Values.aws.alertTopicArn }}
+                    sigv4: {region: {{ .Values.aws.region }}}
+                    subject: {{ printf "[%s] {{ .Status }}: {{ .CommonLabels.alertname }}" .Values.environment | quote }}
+                    message: |-
+                      {{ `{{ range .Alerts }}{{ .Annotations.summary }}{{ .Annotations.description }}
+                      {{ .Annotations.action }}
+                      {{ end }}` }}
+  {{- include "keepInstalled" . }}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+---
+# Our own services, at the commit that the branch of this environment points to
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: daily-updates
+  namespace: argocd
+spec:
+  project: default
+  destination: {server: https://kubernetes.default.svc, namespace: daily-updates}
+  source:
+    repoURL: {{ .Values.repository }}
+    targetRevision: {{ .Values.environment }}
+    path: deploy/helm/daily-updates
+    helm:
+      valueFiles: [../../environments/{{ .Values.environment }}.yaml]
+      parameters:
+        # Images are tagged with the commit they were made from
+        - {name: image.tag, value: $ARGOCD_APP_REVISION, forceString: true}
+      valuesObject:
+        image: {registry: {{ .Values.aws.registry }}}
+        ingress: {host: {{ .Values.apiHost }}}
+        secrets: {aws: {region: {{ .Values.aws.region }}, prefix: {{ .Values.aws.secretsPrefix }}}}
+  {{- include "keepInstalled" . }}
+    syncOptions: [CreateNamespace=true]
+    managedNamespaceMetadata:
+      labels:
+        # An old copy stops only after the load balancer has seen the new one working
+        eks.amazonaws.com/pod-readiness-gate-inject: enabled
+        pod-security.kubernetes.io/enforce: restricted

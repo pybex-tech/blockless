@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+  <groupId>com.dailyupdates</groupId>
+  <artifactId>daily-updates-backend</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <modules>
+    <module>libs/common-mongo</module>
+    <module>libs/common-events</module>
+    <module>libs/common-security</module>
+    <module>libs/common-web</module>
+    <module>libs/common-directory</module>
+    <module>libs/common-clients</module>
+    <module>libs/common-test</module>
+    <module>services/api-gateway</module>
+    <module>services/identity-service</module>
+    <module>services/people-service</module>
+    <module>services/work-service</module>
+    <module>services/updates-service</module>
+    <module>services/media-service</module>
+    <module>services/notification-service</module>
+    <module>services/dashboard-service</module>
+    <module>services/location-service</module>
+    <module>services/calendar-service</module>
+  </modules>
+
+  <properties>
+    <java.version>25</java.version>
+    <spring-cloud.version>2026.0.0</spring-cloud.version>
+    <springdoc.version>3.3.1</springdoc.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <uuid-creator.version>6.1.1</uuid-creator.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
+    <aws-sdk.version>2.61.7</aws-sdk.version>
+    <google-auth.version>1.61.0</google-auth.version>
+    <metadata-extractor.version>2.22.0</metadata-extractor.version>
+    <!-- Kafka's client brings older versions of these two, with known security holes. Remove once it has caught up -->
+    <lz4.version>1.11.4</lz4.version>
+    <snappy.version>1.1.10.13</snappy.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-mongo</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-events</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-security</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-web</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-directory</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-clients</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.dailyupdates</groupId><artifactId>common-test</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-api</artifactId><version>${springdoc.version}</version></dependency>
+      <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webflux-ui</artifactId><version>${springdoc.version}</version></dependency>
+      <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-circuitbreaker</artifactId><version>${resilience4j.version}</version></dependency>
+      <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-retry</artifactId><version>${resilience4j.version}</version></dependency>
+      <dependency><groupId>com.github.f4b6a3</groupId><artifactId>uuid-creator</artifactId><version>${uuid-creator.version}</version></dependency>
+      <dependency><groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>${json-schema-validator.version}</version></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><version>${aws-sdk.version}</version></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>url-connection-client</artifactId><version>${aws-sdk.version}</version></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sts</artifactId><version>${aws-sdk.version}</version></dependency>
+      <dependency><groupId>com.google.auth</groupId><artifactId>google-auth-library-oauth2-http</artifactId><version>${google-auth.version}</version></dependency>
+      <dependency><groupId>at.yawk.lz4</groupId><artifactId>lz4-java</artifactId><version>${lz4.version}</version></dependency>
+      <dependency><groupId>org.xerial.snappy</groupId><artifactId>snappy-java</artifactId><version>${snappy.version}</version></dependency>
+      <dependency><groupId>com.drewnoakes</groupId><artifactId>metadata-extractor</artifactId><version>${metadata-extractor.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration><parameters>true</parameters></configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>

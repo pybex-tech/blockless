@@ -1,0 +1,343 @@
+openapi: 3.1.0
+info:
+  title: location-service
+  version: v1
+servers:
+- url: /
+  description: The gateway that shows this page
+security:
+- accessToken: []
+paths:
+  /v1/location/sharing:
+    put:
+      tags:
+      - location
+      operationId: turn
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Switch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MyLocation"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/pings:
+    post:
+      tags:
+      - location
+      operationId: receive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Pings"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Received"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/consent:
+    post:
+      tags:
+      - location
+      operationId: choose
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Consent"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MyLocation"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/team:
+    get:
+      tags:
+      - location
+      operationId: team
+      parameters:
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Team"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/people/{personId}:
+    get:
+      tags:
+      - location
+      operationId: person
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PersonLocation"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/me:
+    get:
+      tags:
+      - location
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MyLocation"
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/location/me/history:
+    delete:
+      tags:
+      - location
+      operationId: deleteHistory
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: An error. The code says which one
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    Switch:
+      type: object
+      properties:
+        "on":
+          type: boolean
+      required:
+      - "on"
+    MyLocation:
+      type: object
+      properties:
+        consent:
+          type: string
+          enum:
+          - ALLOWED
+          - DECLINED
+        consentTextVersion:
+          type: string
+        sharing:
+          type: boolean
+        state:
+          type: string
+          enum:
+          - SHARING
+          - NO_POSITION
+          - "OFF"
+          - OUTSIDE_WORK_HOURS
+        sharingUntil:
+          type: string
+          format: date-time
+        lastSentAt:
+          type: string
+          format: date-time
+        manager:
+          $ref: "#/components/schemas/Named"
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Ping:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        lng:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        accuracyMetres:
+          type: number
+          format: double
+          minimum: 0
+        recordedAt:
+          type: string
+          format: date-time
+      required:
+      - lat
+      - lng
+      - recordedAt
+    Pings:
+      type: object
+      properties:
+        pings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ping"
+          maxItems: 300
+          minItems: 1
+      required:
+      - pings
+    Received:
+      type: object
+      properties:
+        accepted:
+          type: integer
+          format: int32
+        discarded:
+          type: integer
+          format: int32
+        sharingUntil:
+          type: string
+          format: date-time
+    Consent:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+          - ALLOWED
+          - DECLINED
+        textVersion:
+          type: string
+          maxLength: 50
+          minLength: 0
+      required:
+      - choice
+      - textVersion
+    PersonLocation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        state:
+          type: string
+          enum:
+          - SHARING
+          - NO_POSITION
+          - "OFF"
+          - OUTSIDE_WORK_HOURS
+        area:
+          type: string
+        city:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        accuracyMetres:
+          type: number
+          format: double
+        updatedAt:
+          type: string
+          format: date-time
+        changedAt:
+          type: string
+          format: date-time
+    Team:
+      type: object
+      properties:
+        sharing:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonLocation"
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldProblem"
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

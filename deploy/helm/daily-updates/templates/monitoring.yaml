@@ -1,0 +1,32 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: daily-updates
+  labels: {app.kubernetes.io/part-of: daily-updates}
+spec:
+  selector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: {{ keys .Values.services | sortAlpha | toJson }}}
+  endpoints:
+    - {port: http, path: /actuator/prometheus, interval: 30s}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: outbox-connect
+  labels: {app.kubernetes.io/part-of: daily-updates}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: outbox-connect}
+  endpoints:
+    - {port: metrics, interval: 30s}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: daily-updates
+  labels: {app.kubernetes.io/part-of: daily-updates}
+spec:
+  {{- .Files.Get "alerts.yaml" | nindent 2 }}
+{{- end }}

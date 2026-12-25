@@ -1,0 +1,137 @@
+name: CI
+
+# Checks every pull request. On main it also publishes the images and moves the "staging" branch to the new commit,
+# which is what Argo CD installs.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SERVICES: api-gateway identity-service people-service work-service updates-service media-service notification-service dashboard-service location-service calendar-service
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: {distribution: temurin, java-version: 25, cache: maven}
+      # Testcontainers starts MongoDB, Kafka, Redis and storage
+      - run: ./mvnw -B -ntp -T2 verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jars
+          path: services/*/target/*-SNAPSHOT.jar
+          retention-days: 3
+          compression-level: 0
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports'
+          retention-days: 7
+
+  # The steps in the README, exactly as a new developer would run them
+  walkthrough:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: {distribution: temurin, java-version: 25}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: jars, path: services}
+      - run: docker compose up -d --wait
+      - run: SKIP_BUILD=1 scripts/run-local.sh
+      - run: scripts/register-connectors.sh
+      - run: scripts/smoke_test.py
+      - if: failure()
+        run: tail -n 100 .run/*.log && docker compose logs --tail 100
+
+  deploy-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: {version: v4.2.3}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: {terraform_version: 1.17.3, terraform_wrapper: false}
+      - run: scripts/check-deploy.sh
+
+  images:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write   # to sign in to AWS without a stored password
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && vars.AWS_ROLE != '' }}
+      REGISTRY: ${{ vars.ECR_REGISTRY || 'local' }}/daily-updates
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: jars, path: services}
+      - name: Build
+        run: |
+          for service in $SERVICES; do
+            docker build --pull --build-arg SERVICE="$service" -t "$REGISTRY/$service:$GITHUB_SHA" .
+          done
+          docker build --pull -t "$REGISTRY/outbox-connect:$GITHUB_SHA" deploy/connect
+      # Stops on serious holes that already have a fix. Debezium's image is only reported, because its makers have to fix it
+      - name: Look for known security holes
+        run: |
+          scan() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy:/root/.cache "$TRIVY" image --quiet --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL "$@"; }
+          scan "$REGISTRY/outbox-connect:$GITHUB_SHA"
+          for service in $SERVICES; do scan --exit-code 1 "$REGISTRY/$service:$GITHUB_SHA"; done
+      - if: env.PUBLISH == 'true'
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - if: env.PUBLISH == 'true'
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Publish
+        if: env.PUBLISH == 'true'
+        run: |
+          for service in $SERVICES outbox-connect; do
+            # A tag can't be replaced, so skip what an earlier run of this commit already published
+            if docker manifest inspect "$REGISTRY/$service:$GITHUB_SHA" > /dev/null 2>&1; then continue; fi
+            docker push --quiet "$REGISTRY/$service:$GITHUB_SHA"
+          done
+
+  staging:
+    needs: [walkthrough, deploy-files, images]
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: staging
+    permissions:
+      contents: write
+    steps:
+      - name: Move the staging branch to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="repos/$GITHUB_REPOSITORY/git/refs"
+          if gh api "$ref/heads/staging" > /dev/null 2>&1; then
+            gh api -X PATCH "$ref/heads/staging" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh api -X POST "$ref" -f ref=refs/heads/staging -f sha="$GITHUB_SHA"
+          fi

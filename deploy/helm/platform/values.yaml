@@ -1,0 +1,9 @@
+# deploy/bootstrap.sh fills these in from Terraform
+environment: ""
+apiHost: ""
+repository: ""
+aws: {region: "", registry: "", certificateArn: "", alertTopicArn: "", secretsPrefix: ""}
+
+versions:
+  externalSecrets: 3.0.0
+  prometheusStack: 96.9.5
