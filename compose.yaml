@@ -2,7 +2,7 @@
 name: daily-updates
 services:
   mongo:
-    image: mongo:8.0
+    image: mongo:9.0
     command: ["--replSet", "rs0", "--bind_ip_all"]   # transactions and Debezium both need a replica set
     ports: ["127.0.0.1:27017:27017"]
     volumes: ["mongo:/data/db"]
